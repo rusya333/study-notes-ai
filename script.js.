@@ -1,0 +1,300 @@
+const generateButton = document.getElementById("generateButton");
+const textInput = document.getElementById("text");
+const subjectSelect = document.getElementById("subject");
+const formatSelect = document.getElementById("format");
+
+const resultElement = document.getElementById("result");
+const statusElement = document.getElementById("status");
+const savedNotesElement = document.getElementById("savedNotes");
+
+
+// ================================
+// СОХРАНЁННЫЕ КОНСПЕКТЫ
+// ================================
+
+let notes = JSON.parse(localStorage.getItem("studyNotes")) || [];
+
+function saveNotes() {
+    localStorage.setItem("studyNotes", JSON.stringify(notes));
+}
+
+
+// ================================
+// ПОКАЗ СОХРАНЁННЫХ КОНСПЕКТОВ
+// ================================
+
+function renderNotes() {
+
+    savedNotesElement.innerHTML = "";
+
+    if (notes.length === 0) {
+
+        savedNotesElement.innerHTML = `
+            <div class="empty-result">
+                Пока нет сохранённых конспектов 📝
+            </div>
+        `;
+
+        return;
+    }
+
+    notes.forEach(note => {
+
+        const noteElement = document.createElement("div");
+
+        noteElement.className = "note-item";
+
+        noteElement.innerHTML = `
+            <strong>
+                ${note.subject}
+            </strong>
+
+            <span>
+                ${note.format} · ${note.date}
+            </span>
+
+            <div style="margin-top: 10px;">
+                <button
+                    class="open-note"
+                    data-id="${note.id}"
+                    style="
+                        border:none;
+                        background:#222;
+                        color:white;
+                        border-radius:10px;
+                        padding:8px 11px;
+                        margin-right:5px;
+                    ">
+                    Открыть
+                </button>
+
+                <button
+                    class="delete-note"
+                    data-id="${note.id}"
+                    style="
+                        border:none;
+                        background:#eee;
+                        border-radius:10px;
+                        padding:8px 11px;
+                    ">
+                    🗑️
+                </button>
+            </div>
+        `;
+
+        savedNotesElement.appendChild(noteElement);
+    });
+}
+
+
+// ================================
+// СОЗДАНИЕ КОНСПЕКТА
+// ================================
+
+generateButton.addEventListener("click", () => {
+
+    const text = textInput.value.trim();
+    const subject = subjectSelect.value;
+    const format = formatSelect.value;
+
+    if (!text) {
+
+        alert("Сначала вставь текст из учебника 📚");
+
+        textInput.focus();
+
+        return;
+    }
+
+
+    statusElement.textContent = "Обрабатываем...";
+
+    generateButton.disabled = true;
+
+    generateButton.textContent = "⏳ Создаём...";
+
+
+    /*
+        ВАЖНО:
+
+        Пока здесь демонстрационный генератор.
+
+        Настоящий AI подключим через безопасный сервер,
+        чтобы API-ключ не оказался в GitHub.
+    */
+
+
+    setTimeout(() => {
+
+        const note = createDemoNote(
+            text,
+            subject,
+            format
+        );
+
+
+        resultElement.innerHTML = `
+            <div class="note-item">
+
+                <strong>
+                    ${subject}
+                </strong>
+
+                <p style="
+                    margin-top:10px;
+                    line-height:1.6;
+                    white-space:pre-wrap;
+                ">
+                    ${note.content}
+                </p>
+
+            </div>
+        `;
+
+
+        statusElement.textContent = "Готово ✨";
+
+        generateButton.disabled = false;
+
+        generateButton.textContent = "✨ Создать конспект";
+
+
+        notes.unshift({
+            id: Date.now(),
+            subject: subject,
+            format: format,
+            content: note.content,
+            date: new Date().toLocaleDateString("ru-RU")
+        });
+
+
+        saveNotes();
+
+        renderNotes();
+
+    }, 800);
+
+});
+
+
+// ================================
+// ДЕМО-ГЕНЕРАТОР
+// ================================
+
+function createDemoNote(text, subject, format) {
+
+    const sentences = text
+        .replace(/\s+/g, " ")
+        .split(/(?<=[.!?])\s+/)
+        .filter(sentence => sentence.length > 20);
+
+
+    let importantText = sentences
+        .slice(0, 8)
+        .map(sentence => `• ${sentence.trim()}`)
+        .join("\n");
+
+
+    if (!importantText) {
+
+        importantText = `• ${text.slice(0, 800)}`;
+
+    }
+
+
+    return {
+
+        content:
+`📚 ${subject}
+
+Формат: ${format}
+
+⭐ Главное:
+
+${importantText}
+
+💡 Совет:
+Повтори основные термины, даты и определения из этого материала.`
+
+    };
+
+}
+
+
+// ================================
+// ОТКРЫТИЕ / УДАЛЕНИЕ
+// ================================
+
+savedNotesElement.addEventListener("click", (event) => {
+
+    const id = Number(event.target.dataset.id);
+
+    if (!id) {
+        return;
+    }
+
+
+    // ОТКРЫТЬ
+
+    if (event.target.classList.contains("open-note")) {
+
+        const note = notes.find(
+            item => item.id === id
+        );
+
+        if (!note) {
+            return;
+        }
+
+
+        resultElement.innerHTML = `
+            <div class="note-item">
+
+                <strong>
+                    ${note.subject}
+                </strong>
+
+                <p style="
+                    margin-top:10px;
+                    line-height:1.6;
+                    white-space:pre-wrap;
+                ">
+                    ${note.content}
+                </p>
+
+            </div>
+        `;
+
+
+        statusElement.textContent = "Сохранённый конспект";
+
+        window.scrollTo({
+            top: 0,
+            behavior: "smooth"
+        });
+
+    }
+
+
+    // УДАЛИТЬ
+
+    if (event.target.classList.contains("delete-note")) {
+
+        notes = notes.filter(
+            note => note.id !== id
+        );
+
+        saveNotes();
+
+        renderNotes();
+
+    }
+
+});
+
+
+// ================================
+// ЗАПУСК
+// ================================
+
+renderNotes();
